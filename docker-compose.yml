@@ -37,23 +37,15 @@ services:
 
   catalog-db-primary:
     <<: *db-service-defaults
-    image: bitnami/postgresql:latest
+    image: pgvector/pgvector:pg15
     environment:
-      POSTGRESQL_REPLICATION_MODE: master
-      POSTGRESQL_REPLICATION_USER: repl_user
-      POSTGRESQL_REPLICATION_PASSWORD: repl_pass
-      POSTGRESQL_DATABASE: bookstore_catalog_service_db
-      POSTGRESQL_USERNAME: postgres
-      POSTGRESQL_PASSWORD: admin123
-      POSTGRESQL_SHARED_BUFFERS: 128MB
-      POSTGRESQL_WORK_MEM: 16MB
-      POSTGRESQL_EFFECTIVE_CACHE_SIZE: 256MB
-      POSTGRESQL_MAX_CONNECTIONS: 100
-      POSTGRESQL_EXTRA_FLAGS: "-c random_page_cost=1.1 -c maintenance_work_mem=64MB -c checkpoint_completion_target=0.9 -c wal_buffers=16MB"
+      POSTGRES_DB: bookstore_catalog_service_db
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: admin123
     ports:
       - "5434:5432"
     volumes:
-      - catalog-db-primary-data:/bitnami/postgresql
+      - catalog-db-primary-data:/var/lib/postgresql/data
     healthcheck:
       test: [ "CMD-SHELL", "pg_isready -U postgres -d bookstore_catalog_service_db" ]
       interval: 5s
