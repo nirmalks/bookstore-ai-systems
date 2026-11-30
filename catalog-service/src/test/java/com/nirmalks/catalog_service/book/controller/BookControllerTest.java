@@ -61,6 +61,9 @@ class BookControllerTest {
 	@MockitoBean
 	private BookService bookService;
 
+	@MockitoBean
+	private com.nirmalks.catalog_service.book.service.BookEmbeddingService bookEmbeddingService;
+
 	@Autowired
 	private MockMvc mockMvc;
 
@@ -369,6 +372,47 @@ class BookControllerTest {
 			.andExpect(jsonPath("$.content[0].description").value("Description 1"))
 			.andExpect(jsonPath("$.content[0].imagePath").value("image.jpg"));
 		verify(bookService).getFilteredBooks("Book 1", null, null, null, null, null, "id", "asc", 0, 10);
+	}
+
+	record SimpleSemanticMatch(Long id, String title, Double price, Integer stock, String description, Double similarity)
+			implements com.nirmalks.catalog_service.book.dto.BookSemanticMatch {
+		@Override public Long getId() { return id; }
+		@Override public String getTitle() { return title; }
+		@Override public Double getPrice() { return price; }
+		@Override public Integer getStock() { return stock; }
+		@Override public String getDescription() { return description; }
+		@Override public Double getSimilarity() { return similarity; }
+	}
+
+	@Test
+	void searchSemantic_should_return_semantic_matches() throws Exception {
+		var match = new SimpleSemanticMatch(1L, "Semantic Book", 19.99, 5, "A semantic book description", 0.92);
+
+		when(bookEmbeddingService.searchSimilarBooks("machine learning", false, null, 5))
+				.thenReturn(List.of(match));
+
+		mockMvc.perform(get("/api/v1/books/search/semantic")
+				.param("query", "machine learning")
+				.param("limit", "5"))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.size()").value(1))
+				.andExpect(jsonPath("$[0].id").value(1))
+				.andExpect(jsonPath("$[0].title").value("Semantic Book"))
+				.andExpect(jsonPath("$[0].similarity").value(0.92));
+
+		verify(bookEmbeddingService).searchSimilarBooks("machine learning", false, null, 5);
+	}
+
+	@Test
+	void backfillEmbeddings_should_return_success_response() throws Exception {
+		when(bookEmbeddingService.backfillAllEmbeddings()).thenReturn(42);
+
+		mockMvc.perform(post("/api/v1/books/embeddings/backfill"))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.processedBooks").value(42))
+				.andExpect(jsonPath("$.status").value("SUCCESS"));
+
+		verify(bookEmbeddingService).backfillAllEmbeddings();
 	}
 
 }

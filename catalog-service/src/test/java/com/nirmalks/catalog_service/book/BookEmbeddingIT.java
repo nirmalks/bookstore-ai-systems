@@ -54,7 +54,7 @@ class BookEmbeddingIT {
 	@PersistenceContext
 	private EntityManager entityManager;
 
-	private static final String MODEL_NAME = "text-embedding-3-small";
+	private static final String MODEL_NAME = "nomic-embed-text";
 
 	@BeforeEach
 	void setUp() {
@@ -183,7 +183,7 @@ class BookEmbeddingIT {
 
 	private String createMockVector(float fillValue) {
 		StringBuilder sb = new StringBuilder("[");
-		for (int i = 0; i < 1536; i++) {
+		for (int i = 0; i < 768; i++) {
 			if (i > 0) sb.append(",");
 			sb.append(fillValue);
 		}

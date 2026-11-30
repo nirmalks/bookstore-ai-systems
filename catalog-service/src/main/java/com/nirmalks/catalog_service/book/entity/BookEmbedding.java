@@ -27,7 +27,7 @@ public class BookEmbedding {
 	private String chunkContent;
 
 	@Column(name = "model_name", nullable = false, length = 100)
-	private String modelName = "text-embedding-3-small";
+	private String modelName = "nomic-embed-text";
 
 	@CreationTimestamp
 	@Column(name = "created_at", nullable = false, updatable = false)

@@ -356,6 +356,9 @@ services:
       - SPRING_RABBITMQ_HOST=rabbitmq
       - SPRING_RABBITMQ_PORT=5672
       - SPRING_KAFKA_BOOTSTRAP_SERVERS=kafka:29092
+      - OLLAMA_BASE_URL=http://host.docker.internal:11434
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     env_file:
       - ./vault/approles/catalog-service.env
     restart: on-failure
