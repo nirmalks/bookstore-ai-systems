@@ -116,4 +116,11 @@ public interface BookRepository extends JpaRepository<Book, Long>, JpaSpecificat
 			@Param("startDate") LocalDate startDate, @Param("endDate") LocalDate endDate,
 			@Param("minPrice") Double minPrice, @Param("maxPrice") Double maxPrice, Pageable pageable);
 
+
+	@Query("SELECT DISTINCT b FROM Book b LEFT JOIN FETCH b.authors")
+	java.util.List<Book> findAllWithAuthors();
+
+	@Query("SELECT DISTINCT b FROM Book b LEFT JOIN FETCH b.genres")
+	java.util.List<Book> findAllWithGenres();
+
 }

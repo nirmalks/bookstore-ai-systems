@@ -39,6 +39,9 @@ public class BookController {
 	@Autowired
 	private BookService bookService;
 
+	@Autowired
+	private com.nirmalks.catalog_service.book.service.BookEmbeddingService bookEmbeddingService;
+
 	@GetMapping
 	@Operation(summary = "Get paginated list of books",
 			description = "Returns a list of books based on pagination and sorting parameters. Accessible by all users.")
@@ -139,6 +142,30 @@ public class BookController {
 			@RequestParam(defaultValue = "0") int page, @RequestParam(defaultValue = "10") int size) {
 		return bookService.getFilteredBooks(search, genre, startDate, endDate, minPrice, maxPrice, sortBy, sortOrder,
 				page, size);
+	}
+
+	@GetMapping("/search/semantic")
+	@Operation(summary = "Semantic search for books using vector embeddings",
+			description = "Finds books semantically matching user query via pgvector cosine similarity. Accessible by all users.")
+	@ApiResponses(value = {
+			@ApiResponse(responseCode = "200", description = "List of semantically similar books returned successfully") })
+	public java.util.List<com.nirmalks.catalog_service.book.dto.BookSemanticMatch> searchSemantic(
+			@RequestParam @NotBlank(message = "Search query must not be blank") String query,
+			@RequestParam(defaultValue = "false") boolean inStockOnly,
+			@RequestParam(required = false) Double maxPrice,
+			@RequestParam(defaultValue = "5") int limit) {
+		return bookEmbeddingService.searchSimilarBooks(query, inStockOnly, maxPrice, limit);
+	}
+
+	@PreAuthorize("hasRole('ADMIN')")
+	@PostMapping("/embeddings/backfill")
+	@Operation(summary = "Backfill vector embeddings for all books",
+			description = "Generates and stores vector embeddings for all catalog books. Accessible by ADMIN only.")
+	@ApiResponses(value = {
+			@ApiResponse(responseCode = "200", description = "Embedding backfill completed successfully") })
+	public ResponseEntity<java.util.Map<String, Object>> backfillEmbeddings() {
+		int processed = bookEmbeddingService.backfillAllEmbeddings();
+		return ResponseEntity.ok(java.util.Map.of("processedBooks", processed, "status", "SUCCESS"));
 	}
 
 }

@@ -1,0 +1,16 @@
+**/.git
+**/.gitignore
+**/.idea
+**/.vscode
+**/target
+**/node_modules
+**/build
+**/*.log
+**/.system_generated
+internal-docs
+scripts
+perf
+grafana
+alertmanager
+vault
+README.md
