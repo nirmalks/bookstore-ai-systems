@@ -3,6 +3,7 @@ package com.nirmalks.catalog_service.book.entity;
 import com.nirmalks.catalog_service.author.entity.Author;
 import com.nirmalks.catalog_service.genre.entity.Genre;
 import jakarta.persistence.*;
+import org.hibernate.annotations.BatchSize;
 
 import java.time.LocalDate;
 import java.util.List;
@@ -19,6 +20,7 @@ public class Book {
 	private String title;
 
 	@ManyToMany
+	@BatchSize(size = 20)
 	@JoinTable(name = "book_author", joinColumns = @JoinColumn(name = "book_id"), inverseJoinColumns = @JoinColumn(name = "author_id"))
 	private List<Author> authors;
 
@@ -52,6 +54,7 @@ public class Book {
 	private String description;
 
 	@ManyToMany
+	@BatchSize(size = 20)
 	@JoinTable(name = "book_genre", joinColumns = @JoinColumn(name = "book_id"), inverseJoinColumns = @JoinColumn(name = "genre_id"))
 	private List<Genre> genres;
 

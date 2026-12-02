@@ -1,5 +1,6 @@
 package com.nirmalks.catalog_service.metrics;
 
+import com.nirmalks.catalog_service.book.dto.SearchMode;
 import io.micrometer.core.instrument.Counter;
 import io.micrometer.core.instrument.MeterRegistry;
 import io.micrometer.core.instrument.Timer;
@@ -143,6 +144,26 @@ public class BookMetrics {
 		Counter.builder("stock.released")
 			.description("Stock released due to order cancellation or saga compensation")
 			.tag("service", "catalog-service")
+			.register(meterRegistry)
+			.increment();
+	}
+
+	public Timer.Sample startHybridSearchTimer() {
+		return Timer.start(meterRegistry);
+	}
+
+	public void stopHybridSearchTimer(Timer.Sample sample, SearchMode mode, boolean fallback) {
+		sample.stop(Timer.builder("catalog.search.hybrid.duration")
+			.description("End-to-end duration of book search requests")
+			.tag("mode", mode.name())
+			.tag("fallback", String.valueOf(fallback))
+			.register(meterRegistry));
+	}
+
+	public void incrementHybridSearchFallback(SearchMode mode) {
+		Counter.builder("catalog.search.hybrid.fallback.total")
+			.description("Total hybrid search requests that fell back to FTS due to embedding failure")
+			.tag("mode", mode.name())
 			.register(meterRegistry)
 			.increment();
 	}

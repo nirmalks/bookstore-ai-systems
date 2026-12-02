@@ -139,7 +139,7 @@ public class BookEmbeddingServiceImpl implements BookEmbeddingService {
 		return sb.toString().trim();
 	}
 
-	String toVectorString(float[] vector) {
+	public static String toVectorString(float[] vector) {
 		if (vector == null || vector.length == 0) {
 			return "[]";
 		}
