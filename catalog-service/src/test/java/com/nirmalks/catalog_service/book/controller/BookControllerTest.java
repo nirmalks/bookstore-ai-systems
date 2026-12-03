@@ -351,7 +351,8 @@ class BookControllerTest {
 		List<BookDto> books = List.of(bookDto);
 		Pageable pageable = PageRequest.of(0, 10, Sort.by(Sort.Direction.ASC, "id"));
 		Page<BookDto> page = new PageImpl<>(books, pageable, books.size());
-		when(bookService.getFilteredBooks(any(), any(), any(), any(), any(), any(), any(), any(), anyInt(), anyInt()))
+		when(bookService.getFilteredBooks(any(), any(), any(), any(), any(), any(), any(), any(), anyInt(), anyInt(),
+				any()))
 			.thenReturn(page);
 		mockMvc
 			.perform(get("/api/v1/books/search").param("search", "Book 1")
@@ -371,7 +372,33 @@ class BookControllerTest {
 			.andExpect(jsonPath("$.content[0].genreIds", hasItem(1)))
 			.andExpect(jsonPath("$.content[0].description").value("Description 1"))
 			.andExpect(jsonPath("$.content[0].imagePath").value("image.jpg"));
-		verify(bookService).getFilteredBooks("Book 1", null, null, null, null, null, "id", "asc", 0, 10);
+		verify(bookService).getFilteredBooks("Book 1", null, null, null, null, null, "id", "asc", 0, 10,
+				com.nirmalks.catalog_service.book.dto.SearchMode.HYBRID);
+	}
+
+	@Test
+	void searchBooks_supports_case_insensitive_mode_parameter() throws Exception {
+		Page<BookDto> page = new PageImpl<>(List.of(bookDto), PageRequest.of(0, 10), 1);
+		when(bookService.getFilteredBooks(any(), any(), any(), any(), any(), any(), any(), any(), anyInt(), anyInt(),
+				any()))
+			.thenReturn(page);
+
+		mockMvc.perform(get("/api/v1/books/search").param("search", "refactoring").param("mode", "fts"))
+			.andExpect(status().isOk());
+
+		verify(bookService).getFilteredBooks("refactoring", null, null, null, null, null, "title", "asc", 0, 10,
+				com.nirmalks.catalog_service.book.dto.SearchMode.FTS);
+	}
+
+	@Test
+	void searchBooks_returns_400_when_service_throws_illegal_argument() throws Exception {
+		when(bookService.getFilteredBooks(any(), any(), any(), any(), any(), any(), any(), any(), anyInt(), anyInt(),
+				any()))
+			.thenThrow(new IllegalArgumentException("Search query exceeds maximum length of 255 characters"));
+
+		mockMvc.perform(get("/api/v1/books/search").param("search", "a".repeat(256)))
+			.andExpect(status().isBadRequest())
+			.andExpect(jsonPath("$.message").value("Invalid request"));
 	}
 
 	record SimpleSemanticMatch(Long id, String title, Double price, Integer stock, String description, Double similarity)

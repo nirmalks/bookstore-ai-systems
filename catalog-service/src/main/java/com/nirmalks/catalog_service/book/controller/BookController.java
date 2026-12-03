@@ -2,6 +2,7 @@ package com.nirmalks.catalog_service.book.controller;
 
 import com.nirmalks.catalog_service.book.api.BookRequest;
 import com.nirmalks.catalog_service.book.dto.BookDto;
+import com.nirmalks.catalog_service.book.dto.SearchMode;
 import com.nirmalks.catalog_service.book.service.BookService;
 import common.RestPage;
 import dto.PageRequestDto;
@@ -20,13 +21,16 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.validation.annotation.Validated;
+import org.springframework.web.bind.WebDataBinder;
 import org.springframework.web.bind.annotation.*;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Positive;
 import jakarta.validation.constraints.Size;
 import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
 
+import java.beans.PropertyEditorSupport;
 import java.time.LocalDate;
+import java.util.Locale;
 
 @RestController
 @RequestMapping("/api/v1/books")
@@ -128,9 +132,19 @@ public class BookController {
 		bookService.updateBookStock(id, quantity);
 	}
 
+	@InitBinder
+	public void initBinder(WebDataBinder binder) {
+		binder.registerCustomEditor(SearchMode.class, new PropertyEditorSupport() {
+			@Override
+			public void setAsText(String text) {
+				setValue(SearchMode.valueOf(text.trim().toUpperCase(Locale.ROOT)));
+			}
+		});
+	}
+
 	@GetMapping("/search")
 	@Operation(summary = "Search and filter books",
-			description = "Searches for books based on various criteria like title, genre, publication date range, and price range. Accessible by all users.")
+			description = "Searches for books using Hybrid Reciprocal Rank Fusion (HYBRID, default), PostgreSQL Full-Text Search (FTS), or Vector Search (SEMANTIC), with genre, date, and price filters. Accessible by all users.")
 	@ApiResponses(value = {
 			@ApiResponse(responseCode = "200", description = "Filtered list of books returned successfully") })
 	public Page<BookDto> searchBooks(@RequestParam(required = false, defaultValue = "") String search,
@@ -139,9 +153,10 @@ public class BookController {
 			@RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate endDate,
 			@RequestParam(required = false) Double minPrice, @RequestParam(required = false) Double maxPrice,
 			@RequestParam(defaultValue = "title") String sortBy, @RequestParam(defaultValue = "asc") String sortOrder,
-			@RequestParam(defaultValue = "0") int page, @RequestParam(defaultValue = "10") int size) {
+			@RequestParam(defaultValue = "0") int page, @RequestParam(defaultValue = "10") int size,
+			@RequestParam(defaultValue = "HYBRID") SearchMode mode) {
 		return bookService.getFilteredBooks(search, genre, startDate, endDate, minPrice, maxPrice, sortBy, sortOrder,
-				page, size);
+				page, size, mode);
 	}
 
 	@GetMapping("/search/semantic")

@@ -2,6 +2,7 @@ package com.nirmalks.catalog_service.book.service;
 
 import com.nirmalks.catalog_service.book.api.BookRequest;
 import com.nirmalks.catalog_service.book.dto.BookDto;
+import com.nirmalks.catalog_service.book.dto.SearchMode;
 import common.RestPage;
 import dto.OrderMessage;
 import dto.PageRequestDto;
@@ -31,6 +32,9 @@ public interface BookService {
 
 	Page<BookDto> getFilteredBooks(String search, String genre, LocalDate startDate, LocalDate endDate, Double minPrice,
 			Double maxPrice, String sortBy, String sortOrder, int page, int size);
+
+	Page<BookDto> getFilteredBooks(String search, String genre, LocalDate startDate, LocalDate endDate, Double minPrice,
+			Double maxPrice, String sortBy, String sortOrder, int page, int size, SearchMode mode);
 
 	void updateStock(OrderMessage orderMessage);
 

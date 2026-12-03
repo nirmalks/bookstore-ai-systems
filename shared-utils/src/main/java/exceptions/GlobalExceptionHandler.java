@@ -41,6 +41,12 @@ public class GlobalExceptionHandler {
 		return buildResponse("Invalid request", HttpStatus.BAD_REQUEST, List.of(ex.getMessage()));
 	}
 
+	@ExceptionHandler(IllegalArgumentException.class)
+	public ResponseEntity<ErrorResponse> handleIllegalArgument(IllegalArgumentException ex) {
+		logger.debug("Invalid argument: {}", ex.getMessage());
+		return buildResponse("Invalid request", HttpStatus.BAD_REQUEST, List.of(ex.getMessage()));
+	}
+
 	@ExceptionHandler(UnauthorizedException.class)
 	public ResponseEntity<ErrorResponse> handleUnauthorizedException(UnauthorizedException ex) {
 		logger.warn("Unauthorized access: {}", ex.getMessage());

@@ -3,10 +3,13 @@ package com.nirmalks.catalog_service.book.service;
 import com.nirmalks.catalog_service.author.service.AuthorService;
 import com.nirmalks.catalog_service.book.BookSpecification;
 import com.nirmalks.catalog_service.book.api.BookRequest;
+import com.nirmalks.catalog_service.book.config.HybridSearchProperties;
 import com.nirmalks.catalog_service.book.dto.BookDto;
 import com.nirmalks.catalog_service.book.dto.BookMapper;
+import com.nirmalks.catalog_service.book.dto.SearchMode;
 import com.nirmalks.catalog_service.book.entity.Book;
 import com.nirmalks.catalog_service.book.repository.BookRepository;
+import com.nirmalks.catalog_service.book.service.impl.BookEmbeddingServiceImpl;
 import com.nirmalks.catalog_service.genre.service.GenreService;
 import com.nirmalks.catalog_service.idempotency.repository.ProcessedEventRepository;
 import com.nirmalks.catalog_service.metrics.BookMetrics;
@@ -17,6 +20,7 @@ import dto.OrderMessage;
 import dto.PageRequestDto;
 import exceptions.InsufficientStockException;
 import exceptions.ResourceNotFoundException;
+import exceptions.ServiceUnavailableException;
 import io.micrometer.core.instrument.Timer;
 import jakarta.validation.Valid;
 import locking.DistributedLockService;
@@ -25,6 +29,7 @@ import logging.Auditable;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.ai.embedding.EmbeddingModel;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.cache.annotation.Cacheable;
@@ -60,6 +65,12 @@ public class BookServiceImpl implements BookService {
 
 	@Autowired
 	private ProcessedEventRepository processedEventRepository;
+
+	@Autowired(required = false)
+	private EmbeddingModel embeddingModel;
+
+	@Autowired(required = false)
+	private HybridSearchProperties hybridSearchProperties;
 
 	private final Logger logger = LoggerFactory.getLogger(BookServiceImpl.class);
 
@@ -154,21 +165,117 @@ public class BookServiceImpl implements BookService {
 	@Transactional(readOnly = true)
 	public Page<BookDto> getFilteredBooks(String search, String genre, LocalDate startDate, LocalDate endDate,
 			Double minPrice, Double maxPrice, String sortBy, String sortOrder, int page, int size) {
-		Pageable pageable = PageRequest.of(page, size);
+		return getFilteredBooks(search, genre, startDate, endDate, minPrice, maxPrice, sortBy, sortOrder, page, size,
+				SearchMode.HYBRID);
+	}
 
-		if (search != null && !search.isBlank()) {
+	@Override
+	@Transactional(readOnly = true)
+	public Page<BookDto> getFilteredBooks(String search, String genre, LocalDate startDate, LocalDate endDate,
+			Double minPrice, Double maxPrice, String sortBy, String sortOrder, int page, int size, SearchMode mode) {
+		validateSearchFilters(startDate, endDate, minPrice, maxPrice, page, size);
+
+		SearchMode effectiveMode = mode != null ? mode : SearchMode.HYBRID;
+		Timer.Sample timerSample = bookMetrics != null ? bookMetrics.startHybridSearchTimer() : null;
+		boolean fallback = false;
+
+		try {
+			Pageable pageable = PageRequest.of(page, size);
+
+			if (search == null || search.isBlank()) {
+				Specification<Book> specification = BookSpecification.filterBy(search, genre, startDate, endDate,
+						minPrice, maxPrice, sortBy, sortOrder);
+				return bookRepository.findAll(specification, pageable).map(BookMapper::toDTO);
+			}
+
 			String trimmedQuery = search.trim();
 			if (trimmedQuery.length() > 255) {
 				throw new IllegalArgumentException("Search query exceeds maximum length of 255 characters");
 			}
-			return bookRepository
-					.searchBooksFullText(trimmedQuery, genre, startDate, endDate, minPrice, maxPrice, pageable)
-					.map(BookMapper::toDTO);
-		}
 
-		Specification<Book> specification = BookSpecification.filterBy(search, genre, startDate, endDate, minPrice,
-				maxPrice, sortBy, sortOrder);
-		return bookRepository.findAll(specification, pageable).map(BookMapper::toDTO);
+			HybridSearchProperties props = hybridSearchProperties != null ? hybridSearchProperties
+					: new HybridSearchProperties();
+
+			if (effectiveMode == SearchMode.FTS || (effectiveMode == SearchMode.HYBRID && !props.isEnabled())) {
+				return bookRepository
+						.searchBooksFullText(trimmedQuery, genre, startDate, endDate, minPrice, maxPrice, pageable)
+						.map(BookMapper::toDTO);
+			}
+
+			if (effectiveMode == SearchMode.SEMANTIC) {
+				String queryVector = embedQueryOrThrow(trimmedQuery);
+				return bookRepository
+						.searchBooksSemantic(queryVector, props.getModelName(), props.getMinSimilarity(), genre,
+								startDate, endDate, minPrice, maxPrice, pageable)
+						.map(BookMapper::toDTO);
+			}
+
+			// HYBRID mode: narrow try/catch strictly around embedding generation
+			String queryVector = embedQueryOrNull(trimmedQuery);
+			if (queryVector == null) {
+				fallback = true;
+				if (bookMetrics != null) {
+					bookMetrics.incrementHybridSearchFallback(effectiveMode);
+				}
+				return bookRepository
+						.searchBooksFullText(trimmedQuery, genre, startDate, endDate, minPrice, maxPrice, pageable)
+						.map(BookMapper::toDTO);
+			}
+
+			return bookRepository
+					.searchBooksHybridRrf(trimmedQuery, queryVector, props.getModelName(), props.getMinSimilarity(),
+							props.getCandidateLimit(), props.getRrfK(), props.getFtsWeight(),
+							props.getSemanticWeight(), genre, startDate, endDate, minPrice, maxPrice, pageable)
+					.map(BookMapper::toDTO);
+		} finally {
+			if (bookMetrics != null && timerSample != null) {
+				bookMetrics.stopHybridSearchTimer(timerSample, effectiveMode, fallback);
+			}
+		}
+	}
+
+	private void validateSearchFilters(LocalDate startDate, LocalDate endDate, Double minPrice, Double maxPrice,
+			int page, int size) {
+		if (page < 0) {
+			throw new IllegalArgumentException("Page index must be non-negative");
+		}
+		if (size <= 0) {
+			throw new IllegalArgumentException("Page size must be positive");
+		}
+		if (minPrice != null && maxPrice != null && minPrice > maxPrice) {
+			throw new IllegalArgumentException("minPrice cannot be greater than maxPrice");
+		}
+		if (startDate != null && endDate != null && startDate.isAfter(endDate)) {
+			throw new IllegalArgumentException("startDate cannot be after endDate");
+		}
+	}
+
+	private String embedQueryOrThrow(String trimmedQuery) {
+		if (embeddingModel == null) {
+			throw new ServiceUnavailableException("Semantic search embedding service is unavailable");
+		}
+		try {
+			return BookEmbeddingServiceImpl.toVectorString(embeddingModel.embed(trimmedQuery));
+		} catch (RuntimeException ex) {
+			logger.error("Semantic search embedding generation failed (queryLength={}): {}", trimmedQuery.length(),
+					ex.getMessage(), ex);
+			throw new ServiceUnavailableException("Semantic search is temporarily unavailable");
+		}
+	}
+
+	private String embedQueryOrNull(String trimmedQuery) {
+		if (embeddingModel == null) {
+			logger.warn("EmbeddingModel is not configured; falling back to FTS (queryLength={})",
+					trimmedQuery.length());
+			return null;
+		}
+		try {
+			return BookEmbeddingServiceImpl.toVectorString(embeddingModel.embed(trimmedQuery));
+		} catch (RuntimeException ex) {
+			logger.warn("Embedding generation failed; falling back to FTS (queryLength={}): {}",
+					trimmedQuery.length(), ex.getMessage());
+			return null;
+		}
 	}
 
 	/**
