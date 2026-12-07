@@ -8,6 +8,9 @@ import com.nirmalks.catalog_service.book.dto.BookDto;
 import com.nirmalks.catalog_service.book.dto.BookMapper;
 import com.nirmalks.catalog_service.book.dto.SearchMode;
 import com.nirmalks.catalog_service.book.entity.Book;
+import com.nirmalks.catalog_service.book.entity.BookEmbeddingOutbox;
+import com.nirmalks.catalog_service.book.event.BookEmbeddingAction;
+import com.nirmalks.catalog_service.book.repository.BookEmbeddingOutboxRepository;
 import com.nirmalks.catalog_service.book.repository.BookRepository;
 import com.nirmalks.catalog_service.book.service.impl.BookEmbeddingServiceImpl;
 import com.nirmalks.catalog_service.genre.service.GenreService;
@@ -43,6 +46,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
 import java.time.LocalDate;
+import java.util.UUID;
 import java.util.concurrent.TimeUnit;
 
 @Service
@@ -71,6 +75,9 @@ public class BookServiceImpl implements BookService {
 
 	@Autowired(required = false)
 	private HybridSearchProperties hybridSearchProperties;
+
+	@Autowired(required = false)
+	private BookEmbeddingOutboxRepository bookEmbeddingOutboxRepository;
 
 	private final Logger logger = LoggerFactory.getLogger(BookServiceImpl.class);
 
@@ -104,7 +111,9 @@ public class BookServiceImpl implements BookService {
 	public BookDto createBook(BookRequest bookRequest) {
 		var authors = authorService.getAuthorsByIds(bookRequest.authorIds());
 		var genres = genreService.getGenresByIds(bookRequest.genreIds());
-		return BookMapper.toDTO(bookRepository.save(BookMapper.toEntity(bookRequest, authors, genres)));
+		Book savedBook = bookRepository.saveAndFlush(BookMapper.toEntity(bookRequest, authors, genres));
+		saveEmbeddingOutbox(savedBook, BookEmbeddingAction.CREATED);
+		return BookMapper.toDTO(savedBook);
 	}
 
 	@Override
@@ -116,7 +125,19 @@ public class BookServiceImpl implements BookService {
 				.orElseThrow(() -> new ResourceNotFoundException("book not found"));
 		var authors = authorService.getAuthorsByIds(bookRequest.authorIds());
 		var genres = genreService.getGenresByIds(bookRequest.genreIds());
-		return BookMapper.toDTO(bookRepository.save(BookMapper.toEntity(existingBook, bookRequest, authors, genres)));
+		Book savedBook = bookRepository.saveAndFlush(BookMapper.toEntity(existingBook, bookRequest, authors, genres));
+		saveEmbeddingOutbox(savedBook, BookEmbeddingAction.UPDATED);
+		return BookMapper.toDTO(savedBook);
+	}
+
+	private void saveEmbeddingOutbox(Book savedBook, BookEmbeddingAction action) {
+		if (bookEmbeddingOutboxRepository == null || savedBook.getId() == null) {
+			return;
+		}
+		long bookVersion = savedBook.getVersion() != null ? savedBook.getVersion() : 0L;
+		BookEmbeddingOutbox outbox = new BookEmbeddingOutbox(UUID.randomUUID().toString(), savedBook.getId(),
+				bookVersion, action);
+		bookEmbeddingOutboxRepository.save(outbox);
 	}
 
 	@Override

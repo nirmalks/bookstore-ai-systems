@@ -7,9 +7,8 @@ import org.hibernate.annotations.UpdateTimestamp;
 import java.time.Instant;
 
 @Entity
-@Table(name = "book_embedding",
-		uniqueConstraints = @UniqueConstraint(name = "uq_book_model_chunk",
-				columnNames = { "book_id", "model_name", "chunk_index" }))
+@Table(name = "book_embedding", uniqueConstraints = @UniqueConstraint(name = "uq_book_model_chunk", columnNames = {
+		"book_id", "model_name", "chunk_index" }))
 public class BookEmbedding {
 
 	@Id
@@ -28,6 +27,9 @@ public class BookEmbedding {
 
 	@Column(name = "model_name", nullable = false, length = 100)
 	private String modelName = "nomic-embed-text";
+
+	@Column(name = "book_version", nullable = false)
+	private Long bookVersion = 0L;
 
 	@CreationTimestamp
 	@Column(name = "created_at", nullable = false, updatable = false)
@@ -85,6 +87,14 @@ public class BookEmbedding {
 
 	public void setModelName(String modelName) {
 		this.modelName = modelName;
+	}
+
+	public Long getBookVersion() {
+		return bookVersion;
+	}
+
+	public void setBookVersion(Long bookVersion) {
+		this.bookVersion = bookVersion;
 	}
 
 	public Instant getCreatedAt() {

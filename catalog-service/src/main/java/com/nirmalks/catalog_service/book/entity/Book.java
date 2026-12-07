@@ -143,12 +143,24 @@ public class Book {
 	@Column(name = "purchase_count", nullable = false)
 	private int purchaseCount = 0;
 
+	@Version
+	@Column(name = "version", nullable = false)
+	private Long version = 0L;
+
 	public int getPurchaseCount() {
 		return purchaseCount;
 	}
 
 	public void setPurchaseCount(int purchaseCount) {
 		this.purchaseCount = purchaseCount;
+	}
+
+	public Long getVersion() {
+		return version;
+	}
+
+	public void setVersion(Long version) {
+		this.version = version;
 	}
 
 }
