@@ -3,10 +3,13 @@ package com.nirmalks.catalog_service.config;
 import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
+import com.nirmalks.catalog_service.book.event.BookEmbeddingEvent;
+import com.nirmalks.catalog_service.metrics.BookMetrics;
 import dto.events.InvalidEventException;
 import dto.events.OrderCompletedEvent;
 import io.micrometer.core.instrument.MeterRegistry;
 import org.apache.kafka.clients.consumer.ConsumerConfig;
+import org.apache.kafka.clients.consumer.ConsumerRecord;
 import org.apache.kafka.clients.producer.ProducerConfig;
 import org.apache.kafka.common.TopicPartition;
 import org.apache.kafka.common.serialization.ByteArraySerializer;
@@ -29,12 +32,14 @@ import org.springframework.kafka.core.ProducerFactory;
 import org.springframework.kafka.listener.ContainerProperties;
 import org.springframework.kafka.listener.DeadLetterPublishingRecoverer;
 import org.springframework.kafka.listener.DefaultErrorHandler;
+import org.springframework.kafka.listener.RetryListener;
 import org.springframework.kafka.support.serializer.DelegatingByTypeSerializer;
 import org.springframework.kafka.support.serializer.DeserializationException;
 import org.springframework.kafka.support.serializer.ErrorHandlingDeserializer;
 import org.springframework.kafka.support.serializer.JsonDeserializer;
 import org.springframework.kafka.support.serializer.JsonSerializer;
 import org.springframework.messaging.converter.MessageConversionException;
+import org.springframework.util.backoff.ExponentialBackOff;
 import org.springframework.util.backoff.FixedBackOff;
 
 import java.util.HashMap;
@@ -104,11 +109,12 @@ public class KafkaConsumerConfig {
 		keyDelegates.put(byte[].class, new ByteArraySerializer());
 		DelegatingByTypeSerializer keySerializer = new DelegatingByTypeSerializer(keyDelegates);
 
-		// Delegating Value Serializer: handles raw byte[] poison messages and //
-		// OrderCompletedEvent
+		// Delegating Value Serializer: handles raw byte[] poison messages,
+		// OrderCompletedEvent, and BookEmbeddingEvent
 		Map<Class<?>, Serializer<?>> valueDelegates = new HashMap<>();
 		valueDelegates.put(byte[].class, new ByteArraySerializer());
 		valueDelegates.put(OrderCompletedEvent.class, new JsonSerializer<>(objectMapper));
+		valueDelegates.put(BookEmbeddingEvent.class, new JsonSerializer<>(objectMapper));
 		DelegatingByTypeSerializer valueSerializer = new DelegatingByTypeSerializer(valueDelegates);
 
 		DefaultKafkaProducerFactory<Object, Object> factory = new DefaultKafkaProducerFactory<>(props, keySerializer,
@@ -153,6 +159,74 @@ public class KafkaConsumerConfig {
 		ConcurrentKafkaListenerContainerFactory<String, OrderCompletedEvent> factory = new ConcurrentKafkaListenerContainerFactory<>();
 		factory.setConsumerFactory(orderCompletedConsumerFactory);
 		factory.setCommonErrorHandler(kafkaErrorHandler);
+		factory.setConcurrency(concurrency);
+		factory.getContainerProperties().setAckMode(ContainerProperties.AckMode.MANUAL_IMMEDIATE);
+		return factory;
+	}
+
+	@Bean
+	public ConsumerFactory<String, BookEmbeddingEvent> bookEmbeddingConsumerFactory(
+			Optional<MeterRegistry> meterRegistry) {
+		ObjectMapper consumerMapper = new ObjectMapper();
+		consumerMapper.registerModule(new JavaTimeModule());
+		consumerMapper.configure(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES, false);
+
+		JsonDeserializer<BookEmbeddingEvent> jsonDeserializer = new JsonDeserializer<>(BookEmbeddingEvent.class,
+				consumerMapper);
+		jsonDeserializer.addTrustedPackages("com.nirmalks.catalog_service.book.event");
+		jsonDeserializer.setUseTypeHeaders(false);
+
+		ErrorHandlingDeserializer<BookEmbeddingEvent> errorHandlingValueDeserializer = new ErrorHandlingDeserializer<>(
+				jsonDeserializer);
+		ErrorHandlingDeserializer<String> errorHandlingKeyDeserializer = new ErrorHandlingDeserializer<>(
+				new StringDeserializer());
+
+		Map<String, Object> props = new HashMap<>();
+		props.put(ConsumerConfig.BOOTSTRAP_SERVERS_CONFIG, bootstrapServers);
+		props.put(ConsumerConfig.GROUP_ID_CONFIG, "book-embedding-group");
+		props.put(ConsumerConfig.ENABLE_AUTO_COMMIT_CONFIG, false);
+		props.put(ConsumerConfig.AUTO_OFFSET_RESET_CONFIG, "earliest");
+		props.put(ConsumerConfig.MAX_POLL_RECORDS_CONFIG, maxPollRecords);
+		props.put(ConsumerConfig.MAX_POLL_INTERVAL_MS_CONFIG, maxPollIntervalMs);
+
+		DefaultKafkaConsumerFactory<String, BookEmbeddingEvent> factory = new DefaultKafkaConsumerFactory<>(props,
+				errorHandlingKeyDeserializer, errorHandlingValueDeserializer);
+		meterRegistry.ifPresent(registry -> factory.addListener(new MicrometerConsumerListener<>(registry)));
+		return factory;
+	}
+
+	@Bean
+	public DefaultErrorHandler bookEmbeddingErrorHandler(KafkaOperations<Object, Object> dltKafkaTemplate,
+			Optional<BookMetrics> bookMetrics) {
+		DeadLetterPublishingRecoverer recoverer = new DeadLetterPublishingRecoverer(dltKafkaTemplate, (record, ex) -> {
+			bookMetrics.ifPresent(BookMetrics::incrementEmbeddingDlt);
+			return new TopicPartition(record.topic() + ".DLT", record.partition());
+		});
+
+		ExponentialBackOff backOff = new ExponentialBackOff(1000L, 2.0);
+		backOff.setMaxElapsedTime(7000L);
+		DefaultErrorHandler errorHandler = new DefaultErrorHandler(recoverer, backOff);
+		errorHandler.setCommitRecovered(true);
+		errorHandler.setRetryListeners(new RetryListener() {
+			@Override
+			public void failedDelivery(ConsumerRecord<?, ?> record, Exception ex, int deliveryAttempt) {
+				if (deliveryAttempt > 1) {
+					bookMetrics.ifPresent(BookMetrics::incrementEmbeddingRetry);
+				}
+			}
+		});
+		errorHandler.addNotRetryableExceptions(DeserializationException.class, MessageConversionException.class,
+				InvalidEventException.class);
+		return errorHandler;
+	}
+
+	@Bean
+	public ConcurrentKafkaListenerContainerFactory<String, BookEmbeddingEvent> bookEmbeddingKafkaListenerContainerFactory(
+			ConsumerFactory<String, BookEmbeddingEvent> bookEmbeddingConsumerFactory,
+			DefaultErrorHandler bookEmbeddingErrorHandler) {
+		ConcurrentKafkaListenerContainerFactory<String, BookEmbeddingEvent> factory = new ConcurrentKafkaListenerContainerFactory<>();
+		factory.setConsumerFactory(bookEmbeddingConsumerFactory);
+		factory.setCommonErrorHandler(bookEmbeddingErrorHandler);
 		factory.setConcurrency(concurrency);
 		factory.getContainerProperties().setAckMode(ContainerProperties.AckMode.MANUAL_IMMEDIATE);
 		return factory;

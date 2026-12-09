@@ -3,6 +3,9 @@ package com.nirmalks.catalog_service.idempotency.repository;
 import com.nirmalks.catalog_service.idempotency.entity.ProcessedEvent;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
 import java.time.Instant;
@@ -44,6 +47,15 @@ public interface ProcessedEventRepository extends JpaRepository<ProcessedEvent, 
 	 * @param processedAt timestamp of processing
 	 * @return true if new event, false if duplicate
 	 */
+
+	@Modifying
+	@Query(value = """
+			INSERT INTO processed_events (event_id, event_type, processed_at)
+			VALUES (:eventId, :eventType, :processedAt)
+			ON CONFLICT (event_id) DO NOTHING
+			""", nativeQuery = true)
+	int insertEventIfAbsent(@Param("eventId") String eventId, @Param("eventType") String eventType,
+			@Param("processedAt") Instant processedAt);
 
 	default boolean insertIfAbsent(String eventId, String eventType, Instant processedAt) {
 		if (existsByEventId(eventId)) {

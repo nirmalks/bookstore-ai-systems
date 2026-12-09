@@ -341,4 +341,10 @@ public interface BookRepository extends JpaRepository<Book, Long>, JpaSpecificat
 	@Query("SELECT DISTINCT b FROM Book b LEFT JOIN FETCH b.genres")
 	java.util.List<Book> findAllWithGenres();
 
+	@Query("SELECT b FROM Book b LEFT JOIN FETCH b.authors WHERE b.id = :id")
+	java.util.Optional<Book> findByIdWithAuthors(@Param("id") Long id);
+
+	@Query("SELECT b FROM Book b LEFT JOIN FETCH b.genres WHERE b.id = :id")
+	java.util.Optional<Book> findByIdWithGenres(@Param("id") Long id);
+
 }

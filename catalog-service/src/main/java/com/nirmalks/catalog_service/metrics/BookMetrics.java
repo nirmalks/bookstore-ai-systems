@@ -1,6 +1,7 @@
 package com.nirmalks.catalog_service.metrics;
 
 import com.nirmalks.catalog_service.book.dto.SearchMode;
+import com.nirmalks.catalog_service.book.event.BookEmbeddingAction;
 import io.micrometer.core.instrument.Counter;
 import io.micrometer.core.instrument.MeterRegistry;
 import io.micrometer.core.instrument.Timer;
@@ -179,6 +180,47 @@ public class BookMetrics {
 	public void incrementOutboxPublishFailure() {
 		Counter.builder("catalog.embedding.outbox.publish.failure.total")
 				.description("Total book embedding outbox publish failures")
+				.register(meterRegistry)
+				.increment();
+	}
+
+	public Timer.Sample startEmbeddingGenerationTimer() {
+		return Timer.start(meterRegistry);
+	}
+
+	public void stopEmbeddingGenerationTimer(Timer.Sample sample, BookEmbeddingAction action) {
+		sample.stop(Timer.builder("catalog.embedding.generation.duration")
+				.description("Duration of asynchronous embedding generation via Ollama")
+				.tag("action", action.name())
+				.register(meterRegistry));
+	}
+
+	public void incrementEmbeddingAsyncSuccess(BookEmbeddingAction action) {
+		Counter.builder("catalog.embedding.async.success.total")
+				.description("Total book embedding events processed successfully")
+				.tag("action", action.name())
+				.register(meterRegistry)
+				.increment();
+	}
+
+	public void incrementEmbeddingAsyncFailure(BookEmbeddingAction action) {
+		Counter.builder("catalog.embedding.async.failure.total")
+				.description("Total book embedding event processing failures")
+				.tag("action", action.name())
+				.register(meterRegistry)
+				.increment();
+	}
+
+	public void incrementEmbeddingRetry() {
+		Counter.builder("catalog.embedding.retry.total")
+				.description("Total book embedding consumer retry attempts")
+				.register(meterRegistry)
+				.increment();
+	}
+
+	public void incrementEmbeddingDlt() {
+		Counter.builder("catalog.embedding.dlt.total")
+				.description("Total book embedding events routed to DLT")
 				.register(meterRegistry)
 				.increment();
 	}
