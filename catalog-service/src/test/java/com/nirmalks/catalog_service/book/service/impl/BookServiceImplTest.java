@@ -37,6 +37,10 @@ import com.nirmalks.catalog_service.author.service.AuthorService;
 import com.nirmalks.catalog_service.book.api.BookRequest;
 import com.nirmalks.catalog_service.book.dto.BookDto;
 import com.nirmalks.catalog_service.book.entity.Book;
+import com.nirmalks.catalog_service.book.entity.BookEmbeddingOutbox;
+import com.nirmalks.catalog_service.book.entity.BookEmbeddingOutboxStatus;
+import com.nirmalks.catalog_service.book.event.BookEmbeddingAction;
+import com.nirmalks.catalog_service.book.repository.BookEmbeddingOutboxRepository;
 import com.nirmalks.catalog_service.book.repository.BookRepository;
 import com.nirmalks.catalog_service.book.repository.StockReservationRepository;
 import com.nirmalks.catalog_service.book.service.BookServiceImpl;
@@ -55,6 +59,9 @@ class BookServiceImplTest {
 
 	@Mock
 	private BookRepository bookRepository;
+
+	@Mock
+	private BookEmbeddingOutboxRepository bookEmbeddingOutboxRepository;
 
 	@Mock
 	private StockReservationRepository stockReservationRepository;
@@ -175,7 +182,7 @@ class BookServiceImplTest {
 	void createBook_will_return_book_dto_if_book_created_successfully() {
 		when(authorService.getAuthorsByIds(anyList())).thenReturn(List.of(author));
 		when(genreService.getGenresByIds(anyList())).thenReturn(List.of(genre));
-		when(bookRepository.save(any(Book.class))).thenReturn(book);
+		when(bookRepository.saveAndFlush(any(Book.class))).thenReturn(book);
 
 		BookDto bookDto = bookService.createBook(bookRequest);
 		assertEquals(1l, bookDto.id());
@@ -186,14 +193,22 @@ class BookServiceImplTest {
 		assertEquals(LocalDate.now(), bookDto.publishedDate());
 		assertEquals(List.of(1L), bookDto.authorIds());
 		assertEquals("Description 1", bookDto.description());
-		verify(bookRepository, times(1)).save(any());
+		verify(bookRepository, times(1)).saveAndFlush(any());
+
+		org.mockito.ArgumentCaptor<BookEmbeddingOutbox> outboxCaptor = org.mockito.ArgumentCaptor.forClass(BookEmbeddingOutbox.class);
+		verify(bookEmbeddingOutboxRepository, times(1)).save(outboxCaptor.capture());
+		assertEquals(1L, outboxCaptor.getValue().getBookId());
+		assertEquals(0L, outboxCaptor.getValue().getBookVersion());
+		assertEquals(BookEmbeddingAction.CREATED, outboxCaptor.getValue().getAction());
+		assertEquals(BookEmbeddingOutboxStatus.PENDING, outboxCaptor.getValue().getStatus());
 	}
 
 	@Test
 	void updateBook_will_return_book_dto_if_book_updated_successfully() {
+		book.setVersion(2L);
 		when(authorService.getAuthorsByIds(anyList())).thenReturn(List.of(author));
 		when(genreService.getGenresByIds(anyList())).thenReturn(List.of(genre));
-		when(bookRepository.save(any(Book.class))).thenReturn(book);
+		when(bookRepository.saveAndFlush(any(Book.class))).thenReturn(book);
 		when(bookRepository.findById(1L)).thenReturn(Optional.of(book));
 		BookDto bookDto = bookService.updateBook(1L, bookRequest);
 		assertEquals(1l, bookDto.id());
@@ -204,7 +219,14 @@ class BookServiceImplTest {
 		assertEquals(LocalDate.now(), bookDto.publishedDate());
 		assertEquals(List.of(1L), bookDto.authorIds());
 		assertEquals("Description 1", bookDto.description());
-		verify(bookRepository, times(1)).save(any());
+		verify(bookRepository, times(1)).saveAndFlush(any());
+
+		org.mockito.ArgumentCaptor<BookEmbeddingOutbox> outboxCaptor = org.mockito.ArgumentCaptor.forClass(BookEmbeddingOutbox.class);
+		verify(bookEmbeddingOutboxRepository, times(1)).save(outboxCaptor.capture());
+		assertEquals(1L, outboxCaptor.getValue().getBookId());
+		assertEquals(2L, outboxCaptor.getValue().getBookVersion());
+		assertEquals(BookEmbeddingAction.UPDATED, outboxCaptor.getValue().getAction());
+		assertEquals(BookEmbeddingOutboxStatus.PENDING, outboxCaptor.getValue().getStatus());
 	}
 
 	@Test

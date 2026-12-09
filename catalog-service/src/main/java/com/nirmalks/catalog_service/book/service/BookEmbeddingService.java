@@ -32,4 +32,6 @@ public interface BookEmbeddingService {
 	 */
 	List<BookSemanticMatch> searchSimilarBooks(String query, boolean inStockOnly, Double maxPrice, int limit);
 
+	String buildChunkContent(Book book);
+
 }

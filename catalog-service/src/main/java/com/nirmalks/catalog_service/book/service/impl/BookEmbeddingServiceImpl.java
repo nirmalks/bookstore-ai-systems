@@ -100,7 +100,8 @@ public class BookEmbeddingServiceImpl implements BookEmbeddingService {
 				boundedLimit);
 	}
 
-	String buildChunkContent(Book book) {
+	@Override
+	public String buildChunkContent(Book book) {
 		StringBuilder sb = new StringBuilder();
 		if (book.getTitle() != null && !book.getTitle().isBlank()) {
 			sb.append("Title: ").append(book.getTitle().trim()).append(". ");
