@@ -225,4 +225,39 @@ public class BookMetrics {
 				.increment();
 	}
 
+	public void incrementEmbeddingCacheHit() {
+		Counter.builder("catalog.search.embedding.cache.hit.total")
+				.description("Total query embedding Redis cache hits with valid vector")
+				.register(meterRegistry)
+				.increment();
+	}
+
+	public void incrementEmbeddingCacheMiss() {
+		Counter.builder("catalog.search.embedding.cache.miss.total")
+				.description("Total query embedding Redis cache misses")
+				.register(meterRegistry)
+				.increment();
+	}
+
+	public void incrementEmbeddingCacheReadError() {
+		Counter.builder("catalog.search.embedding.cache.read.error.total")
+				.description("Total query embedding Redis GET failures or corrupted vector validations")
+				.register(meterRegistry)
+				.increment();
+	}
+
+	public void incrementEmbeddingCacheWriteError() {
+		Counter.builder("catalog.search.embedding.cache.write.error.total")
+				.description("Total query embedding Redis SET failures")
+				.register(meterRegistry)
+				.increment();
+	}
+
+	public void incrementEmbeddingCompute() {
+		Counter.builder("catalog.search.embedding.compute.total")
+				.description("Total query embedding computations via EmbeddingModel")
+				.register(meterRegistry)
+				.increment();
+	}
+
 }

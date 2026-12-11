@@ -8,6 +8,8 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Profile;
 
+import java.time.Duration;
+
 @Configuration
 @Profile("!test")
 public class RedissonConfig {
@@ -21,6 +23,18 @@ public class RedissonConfig {
 	@Value("${spring.data.redis.password:}")
 	private String redisPassword;
 
+	@Value("${spring.data.redis.timeout:3000ms}")
+	private Duration timeout;
+
+	@Value("${spring.data.redis.connect-timeout:10000ms}")
+	private Duration connectTimeout;
+
+	@Value("${redisson.retry-attempts:3}")
+	private int retryAttempts;
+
+	@Value("${redisson.retry-interval-ms:1500}")
+	private int retryIntervalMs;
+
 	@Bean(destroyMethod = "shutdown")
 	public RedissonClient redissonClient() {
 		Config config = new Config();
@@ -29,9 +43,10 @@ public class RedissonConfig {
 			.setAddress(address)
 			.setConnectionPoolSize(10)
 			.setConnectionMinimumIdleSize(5)
-			.setTimeout(3000)
-			.setRetryAttempts(3)
-			.setRetryInterval(1500);
+			.setConnectTimeout((int) connectTimeout.toMillis())
+			.setTimeout((int) timeout.toMillis())
+			.setRetryAttempts(retryAttempts)
+			.setRetryInterval(retryIntervalMs);
 
 		if (redisPassword != null && !redisPassword.isEmpty()) {
 			config.useSingleServer().setPassword(redisPassword);
