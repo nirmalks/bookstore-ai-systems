@@ -12,6 +12,8 @@ import com.nirmalks.catalog_service.book.entity.BookEmbeddingOutbox;
 import com.nirmalks.catalog_service.book.event.BookEmbeddingAction;
 import com.nirmalks.catalog_service.book.repository.BookEmbeddingOutboxRepository;
 import com.nirmalks.catalog_service.book.repository.BookRepository;
+import com.nirmalks.catalog_service.book.search.EmbeddingVectorFormatter;
+import com.nirmalks.catalog_service.book.search.QueryEmbeddingService;
 import com.nirmalks.catalog_service.book.service.impl.BookEmbeddingServiceImpl;
 import com.nirmalks.catalog_service.genre.service.GenreService;
 import com.nirmalks.catalog_service.idempotency.repository.ProcessedEventRepository;
@@ -78,6 +80,9 @@ public class BookServiceImpl implements BookService {
 
 	@Autowired(required = false)
 	private BookEmbeddingOutboxRepository bookEmbeddingOutboxRepository;
+
+	@Autowired(required = false)
+	private QueryEmbeddingService queryEmbeddingService;
 
 	private final Logger logger = LoggerFactory.getLogger(BookServiceImpl.class);
 
@@ -272,11 +277,16 @@ public class BookServiceImpl implements BookService {
 	}
 
 	private String embedQueryOrThrow(String trimmedQuery) {
-		if (embeddingModel == null) {
-			throw new ServiceUnavailableException("Semantic search embedding service is unavailable");
-		}
 		try {
-			return BookEmbeddingServiceImpl.toVectorString(embeddingModel.embed(trimmedQuery));
+			if (queryEmbeddingService != null) {
+				return queryEmbeddingService.getOrComputeEmbedding(trimmedQuery);
+			}
+			if (embeddingModel == null) {
+				throw new ServiceUnavailableException("Semantic search embedding service is unavailable");
+			}
+			return EmbeddingVectorFormatter.format(embeddingModel.embed(trimmedQuery));
+		} catch (ServiceUnavailableException ex) {
+			throw ex;
 		} catch (RuntimeException ex) {
 			logger.error("Semantic search embedding generation failed (queryLength={}): {}", trimmedQuery.length(),
 					ex.getMessage(), ex);
@@ -285,13 +295,16 @@ public class BookServiceImpl implements BookService {
 	}
 
 	private String embedQueryOrNull(String trimmedQuery) {
-		if (embeddingModel == null) {
-			logger.warn("EmbeddingModel is not configured; falling back to FTS (queryLength={})",
-					trimmedQuery.length());
-			return null;
-		}
 		try {
-			return BookEmbeddingServiceImpl.toVectorString(embeddingModel.embed(trimmedQuery));
+			if (queryEmbeddingService != null) {
+				return queryEmbeddingService.getOrComputeEmbedding(trimmedQuery);
+			}
+			if (embeddingModel == null) {
+				logger.warn("EmbeddingModel is not configured; falling back to FTS (queryLength={})",
+						trimmedQuery.length());
+				return null;
+			}
+			return EmbeddingVectorFormatter.format(embeddingModel.embed(trimmedQuery));
 		} catch (RuntimeException ex) {
 			logger.warn("Embedding generation failed; falling back to FTS (queryLength={}): {}",
 					trimmedQuery.length(), ex.getMessage());

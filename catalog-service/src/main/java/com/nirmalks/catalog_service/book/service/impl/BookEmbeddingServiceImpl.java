@@ -5,11 +5,14 @@ import com.nirmalks.catalog_service.book.dto.BookSemanticMatch;
 import com.nirmalks.catalog_service.book.entity.Book;
 import com.nirmalks.catalog_service.book.repository.BookEmbeddingRepository;
 import com.nirmalks.catalog_service.book.repository.BookRepository;
+import com.nirmalks.catalog_service.book.search.EmbeddingVectorFormatter;
+import com.nirmalks.catalog_service.book.search.QueryEmbeddingService;
 import com.nirmalks.catalog_service.book.service.BookEmbeddingService;
 import com.nirmalks.catalog_service.genre.entity.Genre;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.ai.embedding.EmbeddingModel;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -31,6 +34,8 @@ public class BookEmbeddingServiceImpl implements BookEmbeddingService {
 
 	private final String modelName;
 
+	private QueryEmbeddingService queryEmbeddingService;
+
 	public BookEmbeddingServiceImpl(BookRepository bookRepository,
 			BookEmbeddingRepository bookEmbeddingRepository,
 			EmbeddingModel embeddingModel,
@@ -39,6 +44,11 @@ public class BookEmbeddingServiceImpl implements BookEmbeddingService {
 		this.bookEmbeddingRepository = bookEmbeddingRepository;
 		this.embeddingModel = embeddingModel;
 		this.modelName = modelName;
+	}
+
+	@Autowired(required = false)
+	public void setQueryEmbeddingService(QueryEmbeddingService queryEmbeddingService) {
+		this.queryEmbeddingService = queryEmbeddingService;
 	}
 
 	@Override
@@ -93,8 +103,9 @@ public class BookEmbeddingServiceImpl implements BookEmbeddingService {
 		logger.debug("Executing semantic search for query: '{}', inStockOnly: {}, maxPrice: {}, limit: {}",
 				query, inStockOnly, maxPrice, boundedLimit);
 
-		float[] queryVector = embeddingModel.embed(query.trim());
-		String queryVectorString = toVectorString(queryVector);
+		String queryVectorString = queryEmbeddingService != null
+				? queryEmbeddingService.getOrComputeEmbedding(query)
+				: toVectorString(embeddingModel.embed(query.trim()));
 
 		return bookEmbeddingRepository.searchSimilarBooks(queryVectorString, modelName, inStockOnly, maxPrice,
 				boundedLimit);
@@ -141,19 +152,7 @@ public class BookEmbeddingServiceImpl implements BookEmbeddingService {
 	}
 
 	public static String toVectorString(float[] vector) {
-		if (vector == null || vector.length == 0) {
-			return "[]";
-		}
-		StringBuilder sb = new StringBuilder(vector.length * 8);
-		sb.append('[');
-		for (int i = 0; i < vector.length; i++) {
-			if (i > 0) {
-				sb.append(',');
-			}
-			sb.append(vector[i]);
-		}
-		sb.append(']');
-		return sb.toString();
+		return EmbeddingVectorFormatter.format(vector);
 	}
 
 }
