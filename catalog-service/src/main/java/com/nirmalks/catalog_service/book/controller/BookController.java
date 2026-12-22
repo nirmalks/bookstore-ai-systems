@@ -46,17 +46,18 @@ public class BookController {
 	@Autowired
 	private com.nirmalks.catalog_service.book.service.BookEmbeddingService bookEmbeddingService;
 
+	@Autowired
+	private com.nirmalks.catalog_service.book.summary.BookSummaryService bookSummaryService;
+
 	@GetMapping
-	@Operation(summary = "Get paginated list of books",
-			description = "Returns a list of books based on pagination and sorting parameters. Accessible by all users.")
+	@Operation(summary = "Get paginated list of books", description = "Returns a list of books based on pagination and sorting parameters. Accessible by all users.")
 	@ApiResponses(value = { @ApiResponse(responseCode = "200", description = "List of books returned successfully") })
 	public RestPage<BookDto> getAllBooks(PageRequestDto pageRequestDto) {
 		return bookService.getAllBooks(pageRequestDto);
 	}
 
 	@GetMapping("/{id}")
-	@Operation(summary = "Get book by ID",
-			description = "Returns book details for a given book ID. Accessible by all users.")
+	@Operation(summary = "Get book by ID", description = "Returns book details for a given book ID. Accessible by all users.")
 	@ApiResponses(value = { @ApiResponse(responseCode = "200", description = "Book found"),
 			@ApiResponse(responseCode = "404", description = "Book not found") })
 	public BookDto getBookById(@PathVariable @Positive(message = "Book ID must be positive") Long id) {
@@ -72,14 +73,13 @@ public class BookController {
 		var Book = bookService.createBook(BookRequest);
 		var location = ServletUriComponentsBuilder.fromCurrentRequest().path("/{id}").buildAndExpand(Book.id()).toUri();
 		return ResponseEntity.status(HttpStatus.CREATED)
-			.header(HttpHeaders.LOCATION, String.valueOf(location))
-			.body(Book);
+				.header(HttpHeaders.LOCATION, String.valueOf(location))
+				.body(Book);
 	}
 
 	@PreAuthorize("hasRole('ADMIN')")
 	@PutMapping("/{id}")
-	@Operation(summary = "Update an existing book",
-			description = "Updates details of an existing book. Accessible by ADMIN role only.")
+	@Operation(summary = "Update an existing book", description = "Updates details of an existing book. Accessible by ADMIN role only.")
 	@ApiResponses(value = { @ApiResponse(responseCode = "200", description = "Book updated successfully"),
 			@ApiResponse(responseCode = "400", description = "Invalid input"),
 			@ApiResponse(responseCode = "404", description = "Book not found") })
@@ -99,24 +99,21 @@ public class BookController {
 	}
 
 	@GetMapping("/genre/{name}")
-	@Operation(summary = "Get books by genre",
-			description = "Returns a paginated list of books belonging to a specific genre. Accessible by all users.")
-	@ApiResponses(
-			value = { @ApiResponse(responseCode = "200", description = "List of books by genre returned successfully"),
-					@ApiResponse(responseCode = "404", description = "Genre not found") })
+	@Operation(summary = "Get books by genre", description = "Returns a paginated list of books belonging to a specific genre. Accessible by all users.")
+	@ApiResponses(value = {
+			@ApiResponse(responseCode = "200", description = "List of books by genre returned successfully"),
+			@ApiResponse(responseCode = "404", description = "Genre not found") })
 	public Page<BookDto> getBookByGenre(
-			@PathVariable(required = false) @NotBlank(message = "Genre name cannot be blank") @Size(min = 1,
-					max = 100) String name,
+			@PathVariable(required = false) @NotBlank(message = "Genre name cannot be blank") @Size(min = 1, max = 100) String name,
 			PageRequestDto pageRequestDto) {
 		return bookService.getBooksByGenre(name, pageRequestDto);
 	}
 
 	@GetMapping("/author/{id}")
-	@Operation(summary = "Get books by author",
-			description = "Returns a paginated list of books by a specific author ID. Accessible by all users.")
-	@ApiResponses(
-			value = { @ApiResponse(responseCode = "200", description = "List of books by author returned successfully"),
-					@ApiResponse(responseCode = "404", description = "Author not found") })
+	@Operation(summary = "Get books by author", description = "Returns a paginated list of books by a specific author ID. Accessible by all users.")
+	@ApiResponses(value = {
+			@ApiResponse(responseCode = "200", description = "List of books by author returned successfully"),
+			@ApiResponse(responseCode = "404", description = "Author not found") })
 	public Page<BookDto> getBookByAuthor(@PathVariable @Positive(message = "Author ID must be positive") Long id,
 			PageRequestDto pageRequestDto) {
 		return bookService.getBooksByAuthor(id, pageRequestDto);
@@ -124,8 +121,7 @@ public class BookController {
 
 	@PreAuthorize("hasRole('ADMIN')")
 	@PutMapping("/{id}/{quantity}")
-	@Operation(summary = "Update book stock",
-			description = "Updates the stock quantity for a specific book. Accessible by ADMIN role only.")
+	@Operation(summary = "Update book stock", description = "Updates the stock quantity for a specific book. Accessible by ADMIN role only.")
 	@ApiResponses(value = { @ApiResponse(responseCode = "200", description = "Book stock updated successfully"),
 			@ApiResponse(responseCode = "400", description = "Invalid quantity or book not found") })
 	public void updateBookStock(@PathVariable Long id, @PathVariable int quantity) {
@@ -143,8 +139,7 @@ public class BookController {
 	}
 
 	@GetMapping("/search")
-	@Operation(summary = "Search and filter books",
-			description = "Searches for books using Hybrid Reciprocal Rank Fusion (HYBRID, default), PostgreSQL Full-Text Search (FTS), or Vector Search (SEMANTIC), with genre, date, and price filters. Accessible by all users.")
+	@Operation(summary = "Search and filter books", description = "Searches for books using Hybrid Reciprocal Rank Fusion (HYBRID, default), PostgreSQL Full-Text Search (FTS), or Vector Search (SEMANTIC), with genre, date, and price filters. Accessible by all users.")
 	@ApiResponses(value = {
 			@ApiResponse(responseCode = "200", description = "Filtered list of books returned successfully") })
 	public Page<BookDto> searchBooks(@RequestParam(required = false, defaultValue = "") String search,
@@ -160,8 +155,7 @@ public class BookController {
 	}
 
 	@GetMapping("/search/semantic")
-	@Operation(summary = "Semantic search for books using vector embeddings",
-			description = "Finds books semantically matching user query via pgvector cosine similarity. Accessible by all users.")
+	@Operation(summary = "Semantic search for books using vector embeddings", description = "Finds books semantically matching user query via pgvector cosine similarity. Accessible by all users.")
 	@ApiResponses(value = {
 			@ApiResponse(responseCode = "200", description = "List of semantically similar books returned successfully") })
 	public java.util.List<com.nirmalks.catalog_service.book.dto.BookSemanticMatch> searchSemantic(
@@ -172,10 +166,21 @@ public class BookController {
 		return bookEmbeddingService.searchSimilarBooks(query, inStockOnly, maxPrice, limit);
 	}
 
+	@GetMapping("/{id}/summary")
+	@Operation(summary = "Get structured LLM summary of a book's themes", description = "Generates or returns a cached structured summary of the book's key themes, target audience, difficulty level, and takeaways. Accessible by all users.")
+	@ApiResponses(value = {
+			@ApiResponse(responseCode = "200", description = "Book summary returned successfully"),
+			@ApiResponse(responseCode = "400", description = "Invalid book ID"),
+			@ApiResponse(responseCode = "404", description = "Book not found"),
+			@ApiResponse(responseCode = "503", description = "Summary service temporarily unavailable") })
+	public com.nirmalks.catalog_service.book.dto.BookThemesSummaryDto getBookSummary(
+			@PathVariable @Positive(message = "Book ID must be positive") Long id) {
+		return bookSummaryService.getBookThemesSummary(id);
+	}
+
 	@PreAuthorize("hasRole('ADMIN')")
 	@PostMapping("/embeddings/backfill")
-	@Operation(summary = "Backfill vector embeddings for all books",
-			description = "Generates and stores vector embeddings for all catalog books. Accessible by ADMIN only.")
+	@Operation(summary = "Backfill vector embeddings for all books", description = "Generates and stores vector embeddings for all catalog books. Accessible by ADMIN only.")
 	@ApiResponses(value = {
 			@ApiResponse(responseCode = "200", description = "Embedding backfill completed successfully") })
 	public ResponseEntity<java.util.Map<String, Object>> backfillEmbeddings() {

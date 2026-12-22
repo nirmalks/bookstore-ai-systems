@@ -64,6 +64,9 @@ class BookControllerTest {
 	@MockitoBean
 	private com.nirmalks.catalog_service.book.service.BookEmbeddingService bookEmbeddingService;
 
+	@MockitoBean
+	private com.nirmalks.catalog_service.book.summary.BookSummaryService bookSummaryService;
+
 	@Autowired
 	private MockMvc mockMvc;
 
@@ -88,22 +91,22 @@ class BookControllerTest {
 		when(bookService.getAllBooks(any(PageRequestDto.class))).thenReturn(new RestPage<>(List.of(bookDto), 1, 10, 1));
 		ArgumentCaptor<PageRequestDto> pageRequestDtoCaptor = ArgumentCaptor.forClass(PageRequestDto.class);
 		mockMvc
-			.perform(get("/api/v1/books").param("page", "0")
-				.param("size", "10")
-				.param("sortOrder", "asc")
-				.param("sortKey", "id"))
-			.andDo(print())
-			.andExpect(status().isOk())
-			.andExpect(jsonPath("$.content[0].id").value(1))
-			.andExpect(jsonPath("$.content[0].title").value("Book 1"))
-			.andExpect(jsonPath("$.content[0].price").value(10.0))
-			.andExpect(jsonPath("$.content[0].stock").value(10))
-			.andExpect(jsonPath("$.content[0].isbn").value("1234567890"))
-			.andExpect(jsonPath("$.content[0].publishedDate").value(LocalDate.now().toString()))
-			.andExpect(jsonPath("$.content[0].authorIds", hasItem(1)))
-			.andExpect(jsonPath("$.content[0].genreIds", hasItem(1)))
-			.andExpect(jsonPath("$.content[0].description").value("Description 1"))
-			.andExpect(jsonPath("$.content[0].imagePath").value("image.jpg"));
+				.perform(get("/api/v1/books").param("page", "0")
+						.param("size", "10")
+						.param("sortOrder", "asc")
+						.param("sortKey", "id"))
+				.andDo(print())
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.content[0].id").value(1))
+				.andExpect(jsonPath("$.content[0].title").value("Book 1"))
+				.andExpect(jsonPath("$.content[0].price").value(10.0))
+				.andExpect(jsonPath("$.content[0].stock").value(10))
+				.andExpect(jsonPath("$.content[0].isbn").value("1234567890"))
+				.andExpect(jsonPath("$.content[0].publishedDate").value(LocalDate.now().toString()))
+				.andExpect(jsonPath("$.content[0].authorIds", hasItem(1)))
+				.andExpect(jsonPath("$.content[0].genreIds", hasItem(1)))
+				.andExpect(jsonPath("$.content[0].description").value("Description 1"))
+				.andExpect(jsonPath("$.content[0].imagePath").value("image.jpg"));
 
 		verify(bookService).getAllBooks(pageRequestDtoCaptor.capture());
 		PageRequestDto capturedPageRequestDto = pageRequestDtoCaptor.getValue();
@@ -117,17 +120,17 @@ class BookControllerTest {
 	void getBookById_will_return_book_dto_if_book_found_in_db() throws Exception {
 		when(bookService.getBookById(any())).thenReturn(bookDto);
 		mockMvc.perform(get("/api/v1/books/{id}", 1L))
-			.andExpect(status().isOk())
-			.andExpect(jsonPath("$.id").value(1))
-			.andExpect(jsonPath("$.title").value("Book 1"))
-			.andExpect(jsonPath("$.price").value(10.0))
-			.andExpect(jsonPath("$.stock").value(10))
-			.andExpect(jsonPath("$.isbn").value("1234567890"))
-			.andExpect(jsonPath("$.publishedDate").value(LocalDate.now().toString()))
-			.andExpect(jsonPath("$.authorIds", hasItem(1)))
-			.andExpect(jsonPath("$.genreIds", hasItem(1)))
-			.andExpect(jsonPath("$.description").value("Description 1"))
-			.andExpect(jsonPath("$.imagePath").value("image.jpg"));
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.id").value(1))
+				.andExpect(jsonPath("$.title").value("Book 1"))
+				.andExpect(jsonPath("$.price").value(10.0))
+				.andExpect(jsonPath("$.stock").value(10))
+				.andExpect(jsonPath("$.isbn").value("1234567890"))
+				.andExpect(jsonPath("$.publishedDate").value(LocalDate.now().toString()))
+				.andExpect(jsonPath("$.authorIds", hasItem(1)))
+				.andExpect(jsonPath("$.genreIds", hasItem(1)))
+				.andExpect(jsonPath("$.description").value("Description 1"))
+				.andExpect(jsonPath("$.imagePath").value("image.jpg"));
 		verify(bookService).getBookById(1L);
 	}
 
@@ -142,11 +145,11 @@ class BookControllerTest {
 	void createBook_will_return_201_if_book_created_successfully() throws Exception {
 		when(bookService.createBook(any())).thenReturn(bookDto);
 		mockMvc
-			.perform(post("/api/v1/books").contentType(MediaType.APPLICATION_JSON)
-				.content(objectMapper.writeValueAsString(bookDto)))
-			.andExpect(status().isCreated())
-			.andExpect(header().string("location", "http://localhost/api/v1/books/1"))
-			.andExpect(jsonPath("$.id").value(1));
+				.perform(post("/api/v1/books").contentType(MediaType.APPLICATION_JSON)
+						.content(objectMapper.writeValueAsString(bookDto)))
+				.andExpect(status().isCreated())
+				.andExpect(header().string("location", "http://localhost/api/v1/books/1"))
+				.andExpect(jsonPath("$.id").value(1));
 		verify(bookService).createBook(any());
 	}
 
@@ -155,10 +158,10 @@ class BookControllerTest {
 		BookRequest invalidRequest = new BookRequest(null, null, null, 0, null, null, null, null, null);
 
 		mockMvc
-			.perform(post("/api/v1/books").contentType(MediaType.APPLICATION_JSON)
-				.content(objectMapper.writeValueAsString(invalidRequest)))
-			.andExpect(status().isBadRequest())
-			.andExpect(jsonPath("$.message").value("Validation failed"));
+				.perform(post("/api/v1/books").contentType(MediaType.APPLICATION_JSON)
+						.content(objectMapper.writeValueAsString(invalidRequest)))
+				.andExpect(status().isBadRequest())
+				.andExpect(jsonPath("$.message").value("Validation failed"));
 
 		verifyNoInteractions(bookService);
 	}
@@ -167,19 +170,19 @@ class BookControllerTest {
 	void updateBook_will_return_200_and_book_dto_if_book_updated_successfully() throws Exception {
 		when(bookService.updateBook(any(), any())).thenReturn(bookDto);
 		mockMvc
-			.perform(put("/api/v1/books/{id}", 1L).contentType(MediaType.APPLICATION_JSON)
-				.content(objectMapper.writeValueAsString(bookDto)))
-			.andExpect(status().isOk())
-			.andExpect(jsonPath("$.id").value(1))
-			.andExpect(jsonPath("$.title").value("Book 1"))
-			.andExpect(jsonPath("$.price").value(10.0))
-			.andExpect(jsonPath("$.stock").value(10))
-			.andExpect(jsonPath("$.isbn").value("1234567890"))
-			.andExpect(jsonPath("$.publishedDate").value(LocalDate.now().toString()))
-			.andExpect(jsonPath("$.authorIds", hasItem(1)))
-			.andExpect(jsonPath("$.genreIds", hasItem(1)))
-			.andExpect(jsonPath("$.description").value("Description 1"))
-			.andExpect(jsonPath("$.imagePath").value("image.jpg"));
+				.perform(put("/api/v1/books/{id}", 1L).contentType(MediaType.APPLICATION_JSON)
+						.content(objectMapper.writeValueAsString(bookDto)))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.id").value(1))
+				.andExpect(jsonPath("$.title").value("Book 1"))
+				.andExpect(jsonPath("$.price").value(10.0))
+				.andExpect(jsonPath("$.stock").value(10))
+				.andExpect(jsonPath("$.isbn").value("1234567890"))
+				.andExpect(jsonPath("$.publishedDate").value(LocalDate.now().toString()))
+				.andExpect(jsonPath("$.authorIds", hasItem(1)))
+				.andExpect(jsonPath("$.genreIds", hasItem(1)))
+				.andExpect(jsonPath("$.description").value("Description 1"))
+				.andExpect(jsonPath("$.imagePath").value("image.jpg"));
 		ArgumentCaptor<BookRequest> bookDtoCaptor = ArgumentCaptor.forClass(BookRequest.class);
 		verify(bookService).updateBook(any(), bookDtoCaptor.capture());
 		BookRequest capturedBookRequest = bookDtoCaptor.getValue();
@@ -198,9 +201,9 @@ class BookControllerTest {
 	void updateBook_will_return_404_if_book_not_found() throws Exception {
 		when(bookService.updateBook(any(), any())).thenThrow(new ResourceNotFoundException("Book not found"));
 		mockMvc
-			.perform(put("/api/v1/books/{id}", 1L).contentType(MediaType.APPLICATION_JSON)
-				.content(objectMapper.writeValueAsString(bookDto)))
-			.andExpect(status().isNotFound());
+				.perform(put("/api/v1/books/{id}", 1L).contentType(MediaType.APPLICATION_JSON)
+						.content(objectMapper.writeValueAsString(bookDto)))
+				.andExpect(status().isNotFound());
 		verify(bookService).updateBook(any(), any());
 	}
 
@@ -209,9 +212,9 @@ class BookControllerTest {
 		BookRequest bookRequest = new BookRequest(null, null, null, 0, null, null, null, null, null);
 
 		mockMvc
-			.perform(put("/api/v1/books/{id}", 1L).contentType(MediaType.APPLICATION_JSON)
-				.content(objectMapper.writeValueAsString(bookRequest)))
-			.andExpect(status().isBadRequest());
+				.perform(put("/api/v1/books/{id}", 1L).contentType(MediaType.APPLICATION_JSON)
+						.content(objectMapper.writeValueAsString(bookRequest)))
+				.andExpect(status().isBadRequest());
 
 		verifyNoInteractions(bookService);
 	}
@@ -236,21 +239,21 @@ class BookControllerTest {
 		Page<BookDto> page = new PageImpl<>(books, pageable, books.size());
 		when(bookService.getBooksByAuthor(any(Long.class), any(PageRequestDto.class))).thenReturn(page);
 		mockMvc
-			.perform(get("/api/v1/books/author/{id}", 1L).param("page", "0")
-				.param("size", "10")
-				.param("sortOrder", "asc")
-				.param("sortKey", "id"))
-			.andExpect(status().isOk())
-			.andExpect(jsonPath("$.content[0].id").value(1))
-			.andExpect(jsonPath("$.content[0].title").value("Book 1"))
-			.andExpect(jsonPath("$.content[0].price").value(10.0))
-			.andExpect(jsonPath("$.content[0].stock").value(10))
-			.andExpect(jsonPath("$.content[0].isbn").value("1234567890"))
-			.andExpect(jsonPath("$.content[0].publishedDate").value(LocalDate.now().toString()))
-			.andExpect(jsonPath("$.content[0].authorIds", hasItem(1)))
-			.andExpect(jsonPath("$.content[0].genreIds", hasItem(1)))
-			.andExpect(jsonPath("$.content[0].description").value("Description 1"))
-			.andExpect(jsonPath("$.content[0].imagePath").value("image.jpg"));
+				.perform(get("/api/v1/books/author/{id}", 1L).param("page", "0")
+						.param("size", "10")
+						.param("sortOrder", "asc")
+						.param("sortKey", "id"))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.content[0].id").value(1))
+				.andExpect(jsonPath("$.content[0].title").value("Book 1"))
+				.andExpect(jsonPath("$.content[0].price").value(10.0))
+				.andExpect(jsonPath("$.content[0].stock").value(10))
+				.andExpect(jsonPath("$.content[0].isbn").value("1234567890"))
+				.andExpect(jsonPath("$.content[0].publishedDate").value(LocalDate.now().toString()))
+				.andExpect(jsonPath("$.content[0].authorIds", hasItem(1)))
+				.andExpect(jsonPath("$.content[0].genreIds", hasItem(1)))
+				.andExpect(jsonPath("$.content[0].description").value("Description 1"))
+				.andExpect(jsonPath("$.content[0].imagePath").value("image.jpg"));
 		verify(bookService).getBooksByAuthor(1L, pageRequestDto);
 	}
 
@@ -258,11 +261,11 @@ class BookControllerTest {
 	void getBooksByAuthorId_will_return_404_if_author_not_found() throws Exception {
 		doThrow(new ResourceNotFoundException("Author not found")).when(bookService).getBooksByAuthor(any(), any());
 		mockMvc
-			.perform(get("/api/v1/books/author/{id}", 1L).param("page", "0")
-				.param("size", "10")
-				.param("sortOrder", "asc")
-				.param("sortKey", "id"))
-			.andExpect(status().isNotFound());
+				.perform(get("/api/v1/books/author/{id}", 1L).param("page", "0")
+						.param("size", "10")
+						.param("sortOrder", "asc")
+						.param("sortKey", "id"))
+				.andExpect(status().isNotFound());
 		verify(bookService).getBooksByAuthor(1L, pageRequestDto);
 	}
 
@@ -273,22 +276,22 @@ class BookControllerTest {
 		Page<BookDto> page = new PageImpl<>(books, pageable, books.size());
 		when(bookService.getBooksByGenre(any(), any())).thenReturn(page);
 		mockMvc
-			.perform(get("/api/v1/books/genre/{name}", "Fantasy").param("page", "0")
-				.param("size", "10")
-				.param("sortOrder", "asc")
-				.param("sortKey", "id"))
-			.andExpect(status().isOk())
-			.andExpect(jsonPath("$.content.size()").value(1))
-			.andExpect(jsonPath("$.content[0].id").value(1))
-			.andExpect(jsonPath("$.content[0].title").value("Book 1"))
-			.andExpect(jsonPath("$.content[0].price").value(10.0))
-			.andExpect(jsonPath("$.content[0].stock").value(10))
-			.andExpect(jsonPath("$.content[0].isbn").value("1234567890"))
-			.andExpect(jsonPath("$.content[0].publishedDate").value(LocalDate.now().toString()))
-			.andExpect(jsonPath("$.content[0].authorIds", hasItem(1)))
-			.andExpect(jsonPath("$.content[0].genreIds", hasItem(1)))
-			.andExpect(jsonPath("$.content[0].description").value("Description 1"))
-			.andExpect(jsonPath("$.content[0].imagePath").value("image.jpg"));
+				.perform(get("/api/v1/books/genre/{name}", "Fantasy").param("page", "0")
+						.param("size", "10")
+						.param("sortOrder", "asc")
+						.param("sortKey", "id"))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.content.size()").value(1))
+				.andExpect(jsonPath("$.content[0].id").value(1))
+				.andExpect(jsonPath("$.content[0].title").value("Book 1"))
+				.andExpect(jsonPath("$.content[0].price").value(10.0))
+				.andExpect(jsonPath("$.content[0].stock").value(10))
+				.andExpect(jsonPath("$.content[0].isbn").value("1234567890"))
+				.andExpect(jsonPath("$.content[0].publishedDate").value(LocalDate.now().toString()))
+				.andExpect(jsonPath("$.content[0].authorIds", hasItem(1)))
+				.andExpect(jsonPath("$.content[0].genreIds", hasItem(1)))
+				.andExpect(jsonPath("$.content[0].description").value("Description 1"))
+				.andExpect(jsonPath("$.content[0].imagePath").value("image.jpg"));
 		verify(bookService).getBooksByGenre(any(), any());
 	}
 
@@ -296,24 +299,24 @@ class BookControllerTest {
 	void getBooksByGenreId_will_return_404_if_genre_not_found() throws Exception {
 		doThrow(new ResourceNotFoundException("Genre not found")).when(bookService).getBooksByGenre(any(), any());
 		mockMvc
-			.perform(get("/api/v1/books/genre/{name}", "Fantasy").param("page", "0")
-				.param("size", "10")
-				.param("sortOrder", "asc")
-				.param("sortKey", "id"))
+				.perform(get("/api/v1/books/genre/{name}", "Fantasy").param("page", "0")
+						.param("size", "10")
+						.param("sortOrder", "asc")
+						.param("sortKey", "id"))
 
-			.andExpect(status().isNotFound());
+				.andExpect(status().isNotFound());
 		verify(bookService).getBooksByGenre(any(), any());
 	}
 
 	@Test
 	void getBooksByAuthorId_will_return_400_if_author_id_is_invalid() throws Exception {
 		mockMvc
-			.perform(get("/api/v1/books/author/{id}", "abc").param("page", "0")
-				.param("size", "10")
-				.param("sortOrder", "asc")
-				.param("sortKey", "id"))
-			.andExpect(status().isBadRequest())
-			.andExpect(jsonPath("$.message").value("Type mismatch"));
+				.perform(get("/api/v1/books/author/{id}", "abc").param("page", "0")
+						.param("size", "10")
+						.param("sortOrder", "asc")
+						.param("sortKey", "id"))
+				.andExpect(status().isBadRequest())
+				.andExpect(jsonPath("$.message").value("Type mismatch"));
 		verifyNoInteractions(bookService);
 	}
 
@@ -333,16 +336,16 @@ class BookControllerTest {
 	@Test
 	void updateBookStock_will_return_400_if_book_id_is_invalid() throws Exception {
 		mockMvc.perform(put("/api/v1/books/{id}/{quantity}", "abc", 10))
-			.andExpect(status().isBadRequest())
-			.andExpect(jsonPath("$.message").value("Type mismatch"));
+				.andExpect(status().isBadRequest())
+				.andExpect(jsonPath("$.message").value("Type mismatch"));
 		verifyNoInteractions(bookService);
 	}
 
 	@Test
 	void updateBookStock_will_return_400_if_quantity_is_invalid() throws Exception {
 		mockMvc.perform(put("/api/v1/books/{id}/{quantity}", 1L, "abc"))
-			.andExpect(status().isBadRequest())
-			.andExpect(jsonPath("$.message").value("Type mismatch"));
+				.andExpect(status().isBadRequest())
+				.andExpect(jsonPath("$.message").value("Type mismatch"));
 		verifyNoInteractions(bookService);
 	}
 
@@ -353,25 +356,25 @@ class BookControllerTest {
 		Page<BookDto> page = new PageImpl<>(books, pageable, books.size());
 		when(bookService.getFilteredBooks(any(), any(), any(), any(), any(), any(), any(), any(), anyInt(), anyInt(),
 				any()))
-			.thenReturn(page);
+				.thenReturn(page);
 		mockMvc
-			.perform(get("/api/v1/books/search").param("search", "Book 1")
-				.param("page", "0")
-				.param("size", "10")
-				.param("sortOrder", "asc")
-				.param("sortBy", "id"))
-			.andExpect(status().isOk())
-			.andExpect(jsonPath("$.content.size()").value(1))
-			.andExpect(jsonPath("$.content[0].id").value(1))
-			.andExpect(jsonPath("$.content[0].title").value("Book 1"))
-			.andExpect(jsonPath("$.content[0].price").value(10.0))
-			.andExpect(jsonPath("$.content[0].stock").value(10))
-			.andExpect(jsonPath("$.content[0].isbn").value("1234567890"))
-			.andExpect(jsonPath("$.content[0].publishedDate").value(LocalDate.now().toString()))
-			.andExpect(jsonPath("$.content[0].authorIds", hasItem(1)))
-			.andExpect(jsonPath("$.content[0].genreIds", hasItem(1)))
-			.andExpect(jsonPath("$.content[0].description").value("Description 1"))
-			.andExpect(jsonPath("$.content[0].imagePath").value("image.jpg"));
+				.perform(get("/api/v1/books/search").param("search", "Book 1")
+						.param("page", "0")
+						.param("size", "10")
+						.param("sortOrder", "asc")
+						.param("sortBy", "id"))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.content.size()").value(1))
+				.andExpect(jsonPath("$.content[0].id").value(1))
+				.andExpect(jsonPath("$.content[0].title").value("Book 1"))
+				.andExpect(jsonPath("$.content[0].price").value(10.0))
+				.andExpect(jsonPath("$.content[0].stock").value(10))
+				.andExpect(jsonPath("$.content[0].isbn").value("1234567890"))
+				.andExpect(jsonPath("$.content[0].publishedDate").value(LocalDate.now().toString()))
+				.andExpect(jsonPath("$.content[0].authorIds", hasItem(1)))
+				.andExpect(jsonPath("$.content[0].genreIds", hasItem(1)))
+				.andExpect(jsonPath("$.content[0].description").value("Description 1"))
+				.andExpect(jsonPath("$.content[0].imagePath").value("image.jpg"));
 		verify(bookService).getFilteredBooks("Book 1", null, null, null, null, null, "id", "asc", 0, 10,
 				com.nirmalks.catalog_service.book.dto.SearchMode.HYBRID);
 	}
@@ -381,10 +384,10 @@ class BookControllerTest {
 		Page<BookDto> page = new PageImpl<>(List.of(bookDto), PageRequest.of(0, 10), 1);
 		when(bookService.getFilteredBooks(any(), any(), any(), any(), any(), any(), any(), any(), anyInt(), anyInt(),
 				any()))
-			.thenReturn(page);
+				.thenReturn(page);
 
 		mockMvc.perform(get("/api/v1/books/search").param("search", "refactoring").param("mode", "fts"))
-			.andExpect(status().isOk());
+				.andExpect(status().isOk());
 
 		verify(bookService).getFilteredBooks("refactoring", null, null, null, null, null, "title", "asc", 0, 10,
 				com.nirmalks.catalog_service.book.dto.SearchMode.FTS);
@@ -394,21 +397,45 @@ class BookControllerTest {
 	void searchBooks_returns_400_when_service_throws_illegal_argument() throws Exception {
 		when(bookService.getFilteredBooks(any(), any(), any(), any(), any(), any(), any(), any(), anyInt(), anyInt(),
 				any()))
-			.thenThrow(new IllegalArgumentException("Search query exceeds maximum length of 255 characters"));
+				.thenThrow(new IllegalArgumentException("Search query exceeds maximum length of 255 characters"));
 
 		mockMvc.perform(get("/api/v1/books/search").param("search", "a".repeat(256)))
-			.andExpect(status().isBadRequest())
-			.andExpect(jsonPath("$.message").value("Invalid request"));
+				.andExpect(status().isBadRequest())
+				.andExpect(jsonPath("$.message").value("Invalid request"));
 	}
 
-	record SimpleSemanticMatch(Long id, String title, Double price, Integer stock, String description, Double similarity)
+	record SimpleSemanticMatch(Long id, String title, Double price, Integer stock, String description,
+			Double similarity)
 			implements com.nirmalks.catalog_service.book.dto.BookSemanticMatch {
-		@Override public Long getId() { return id; }
-		@Override public String getTitle() { return title; }
-		@Override public Double getPrice() { return price; }
-		@Override public Integer getStock() { return stock; }
-		@Override public String getDescription() { return description; }
-		@Override public Double getSimilarity() { return similarity; }
+		@Override
+		public Long getId() {
+			return id;
+		}
+
+		@Override
+		public String getTitle() {
+			return title;
+		}
+
+		@Override
+		public Double getPrice() {
+			return price;
+		}
+
+		@Override
+		public Integer getStock() {
+			return stock;
+		}
+
+		@Override
+		public String getDescription() {
+			return description;
+		}
+
+		@Override
+		public Double getSimilarity() {
+			return similarity;
+		}
 	}
 
 	@Test
