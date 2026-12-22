@@ -7,11 +7,12 @@ import org.springframework.cloud.client.discovery.EnableDiscoveryClient;
 import org.springframework.context.annotation.Import;
 import org.springframework.scheduling.annotation.EnableScheduling;
 
+import exceptions.GlobalExceptionHandler;
 import locking.DistributedLockService;
 import locking.RedissonConfig;
 
 @SpringBootApplication
-@Import({ RedissonConfig.class, DistributedLockService.class })
+@Import({ RedissonConfig.class, DistributedLockService.class, GlobalExceptionHandler.class })
 @EnableDiscoveryClient
 @EnableRabbit
 @EnableScheduling
